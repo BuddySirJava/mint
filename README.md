@@ -75,7 +75,7 @@ Personal modules use two optional permission layers (configured per module in `c
 | Layer | Default node | Config key | Purpose |
 | --- | --- | --- | --- |
 | **Use** | `mint.module.<module-key>` | `permission` | Whether the module's features apply for the player |
-| **Toggle** | `mint.toggle.<module-key>` | `toggle-permission` | Whether the player can enable or disable the module (GUI and `/mint admin toggle` for themselves) |
+| **Toggle** | `mint.toggle.<module-key>` | `toggle-permission` | Whether the player can enable or disable the module |
 
 
 ## Technical details
