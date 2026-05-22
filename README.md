@@ -58,7 +58,7 @@ Modules are documented by category (config keys, permissions, and previews where
 | `/mint help` / `about` | Show plugin info | — |
 | `/mint admin reload` | Reload configuration | `mint.admin`, `mint.reload` |
 | `/mint admin modules` | List all module states | `mint.admin` |
-| `/mint admin toggle <mod> [player]` | Toggle a module | `mint.toggle`; `mint.toggle.others` when `[player]` is set |
+| `/mint admin toggle <mod> [player]` | Toggle a module (self or another player) | `mint.admin`, `mint.toggle` |
 | `/mint admin global <mod> <on/off>` | Globally toggle a module in config | `mint.admin.global` |
 | `/mint admin profile list` | List saved module presets | `mint.admin.profile` |
 | `/mint admin profile save <name> [player]` | Snapshot a player's enabled modules | `mint.admin.profile` |
@@ -67,6 +67,16 @@ Modules are documented by category (config keys, permissions, and previews where
 | `/mint admin save` | Save config to disk | `mint.reload` |
 
 *Bypass protection checks in supported plugins with permission `mint.bypass.protection`.*
+
+### Module permissions
+
+Personal modules use two optional permission layers (configured per module in `config.yml`):
+
+| Layer | Default node | Config key | Purpose |
+| --- | --- | --- | --- |
+| **Use** | `mint.module.<module-key>` | `permission` | Whether the module's features apply for the player |
+| **Toggle** | `mint.toggle.<module-key>` | `toggle-permission` | Whether the player can enable or disable the module (GUI and `/mint admin toggle` for themselves) |
+
 
 ## Technical details
 

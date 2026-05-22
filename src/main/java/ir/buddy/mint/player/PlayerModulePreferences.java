@@ -67,7 +67,7 @@ public class PlayerModulePreferences {
         if (!isToggleEnabledFor(player, module)) {
             return false;
         }
-        if (!hasModulePermission(player, module)) {
+        if (!hasModulePermissionInternal(player, module)) {
             return false;
         }
         if (!isAllowedInWorld(player, module)) {
@@ -108,12 +108,33 @@ public class PlayerModulePreferences {
     }
 
     public boolean toggleFor(Player player, Module module) {
+        return toggleFor(player, module, false);
+    }
+
+    public boolean toggleFor(Player player, Module module, boolean bypassTogglePermission) {
         if (module.isServerScoped()) {
             return module.isEnabledByConfig(plugin.getConfig());
         }
-        boolean next = !isPersonalModuleEnabled(player, module);
+        if (!bypassTogglePermission && !hasTogglePermission(player, module)) {
+            return isToggleEnabledFor(player, module);
+        }
+        boolean next = !isToggleEnabledFor(player, module);
         setEnabledFor(player, module, next);
         return next;
+    }
+
+    public boolean hasModulePermission(Player player, Module module) {
+        if (player == null) {
+            return true;
+        }
+        return hasModulePermissionInternal(player, module);
+    }
+
+    public boolean hasTogglePermission(Player player, Module module) {
+        if (player == null) {
+            return true;
+        }
+        return hasTogglePermissionInternal(player, module);
     }
 
     public void clearCachedToggles(UUID playerUuid) {
@@ -147,17 +168,26 @@ public class PlayerModulePreferences {
         return module.getConfigPath().replaceFirst("^modules\\.", "");
     }
 
-    private boolean hasModulePermission(Player player, Module module) {
+    private boolean hasModulePermissionInternal(Player player, Module module) {
+        return resolvesPermission(player, module, "permission", "mint.module.");
+    }
+
+    private boolean hasTogglePermissionInternal(Player player, Module module) {
+        return resolvesPermission(player, module, "toggle-permission", "mint.toggle.");
+    }
+
+    private boolean resolvesPermission(Player player, Module module, String configKey, String defaultPrefix) {
         String moduleKey = getModuleKey(module);
-        String path = module.getConfigPath() + ".permission";
+        String path = module.getConfigPath() + "." + configKey;
         String configured = plugin.getConfig().getString(path, "");
         String permission = (configured == null || configured.isBlank())
-                ? "mint.module." + moduleKey
+                ? defaultPrefix + moduleKey
                 : configured.trim();
         if (permission.equalsIgnoreCase("none") || permission.equalsIgnoreCase("disabled")) {
             return true;
         }
-        return player.hasPermission(permission) || player.hasPermission("mint.module.*");
+        String wildcard = defaultPrefix + "*";
+        return player.hasPermission(permission) || player.hasPermission(wildcard);
     }
 
     private boolean isAllowedInWorld(Player player, Module module) {

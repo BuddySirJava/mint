@@ -160,3 +160,5 @@ messages:
   state-enabled: "&aEnabled"
   state-disabled: "&cDisabled"
   toggle: "&e%module% &7-> %state%"
+  no-module-permission: "&cYou do not have permission to use this module."
+  no-module-toggle-permission: "&cYou do not have permission to toggle this module."

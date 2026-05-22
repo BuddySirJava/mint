@@ -249,7 +249,7 @@ public class ModuleToggleGui implements Listener {
         }
 
         if (rawSlot == nextSlot) {
-            List<Module> modules = getModulesForCategory(guiHolder.categoryKey);
+            List<Module> modules = getModulesForCategory(player, guiHolder.categoryKey);
             List<Integer> moduleSlots = layout.moduleSlots();
             int pageSize = Math.max(1, moduleSlots.size());
             int maxPage = Math.max(0, (int) Math.ceil((double) modules.size() / pageSize) - 1);
@@ -284,7 +284,7 @@ public class ModuleToggleGui implements Listener {
         if (isSinglePage) {
             int catIdx = layout.categorySlots().indexOf(rawSlot);
             if (catIdx >= 0) {
-                List<CategoryEntry> categories = getVisibleCategories();
+                List<CategoryEntry> categories = getVisibleCategories(player);
 
                 if (catIdx < categories.size()) {
                     openGui(player, categories.get(catIdx).key(), 0, GuiView.MODULES);
@@ -302,7 +302,7 @@ public class ModuleToggleGui implements Listener {
                 syncInventory(player);
                 return;
             }
-            List<CategoryEntry> categories = getVisibleCategories();
+            List<CategoryEntry> categories = getVisibleCategories(player);
             int categoryIndex = guiHolder.page * contentSlots.size() + idxInPage;
             if (categoryIndex < 0 || categoryIndex >= categories.size()) {
                 syncInventory(player);
@@ -314,7 +314,7 @@ public class ModuleToggleGui implements Listener {
         }
 
         if (guiHolder.view == GuiView.MODULES) {
-            List<Module> modules = getModulesForCategory(guiHolder.categoryKey);
+            List<Module> modules = getModulesForCategory(player, guiHolder.categoryKey);
             Integer globalIdx = guiHolder.slotToGlobalModuleIndex.get(rawSlot);
             if (globalIdx == null || globalIdx < 0 || globalIdx >= modules.size()) {
                 syncInventory(player);
@@ -322,6 +322,12 @@ public class ModuleToggleGui implements Listener {
             }
 
             Module module = modules.get(globalIdx);
+            if (!plugin.getPlayerModulePreferences().hasTogglePermission(player, module)) {
+                player.sendMessage(color(getString("messages.no-module-toggle-permission", "&cYou do not have permission to toggle this module.")));
+                syncInventory(player);
+                return;
+            }
+
             boolean enabled = plugin.getPlayerModulePreferences().toggleFor(player, module);
 
             String msg = color(getString("messages.toggle", "&e%module% &7-> %state%"))
@@ -459,13 +465,13 @@ public class ModuleToggleGui implements Listener {
         String activeCategory = categoryKey;
         if (view == GuiView.MODULES && isCategoriesEnabled()) {
             if (activeCategory == null || activeCategory.isBlank() || "all".equalsIgnoreCase(activeCategory)) {
-                activeCategory = resolveDefaultCategoryKey();
+                activeCategory = resolveDefaultCategoryKey(player);
             }
         }
 
         int entryCount = (view == GuiView.CATEGORIES && !isSinglePage)
-                ? getVisibleCategories().size()
-                : getModulesForCategory(activeCategory).size();
+                ? getVisibleCategories(player).size()
+                : getModulesForCategory(player, activeCategory).size();
         int totalPages = Math.max(1, (int) Math.ceil((double) entryCount / pageSize));
         int page = Math.max(0, Math.min(requestedPage, totalPages - 1));
 
@@ -480,7 +486,7 @@ public class ModuleToggleGui implements Listener {
         int start = page * pageSize;
 
         List<Module> modulesForView = view == GuiView.MODULES
-                ? getModulesForCategory(activeCategory)
+                ? getModulesForCategory(player, activeCategory)
                 : List.of();
         Map<Integer, Integer> moduleSlotIndexMap = view == GuiView.MODULES
                 ? computeModulePlacements(modulesForView, start, pageSize, contentSlots, readModuleSlotOverrides())
@@ -495,7 +501,7 @@ public class ModuleToggleGui implements Listener {
         }
 
         if (isSinglePage) {
-            List<CategoryEntry> categories = getVisibleCategories();
+            List<CategoryEntry> categories = getVisibleCategories(player);
 
             for (int i = 0; i < layout.categorySlots().size(); i++) {
                 if (i >= categories.size()) {
@@ -521,7 +527,7 @@ public class ModuleToggleGui implements Listener {
                 inv.setItem(invSlot, buildModuleItem(player, modulesForView.get(modIdx)));
             }
         } else if (view == GuiView.CATEGORIES) {
-            List<CategoryEntry> categories = getVisibleCategories();
+            List<CategoryEntry> categories = getVisibleCategories(player);
             for (int i = 0; i < pageSize; i++) {
                 int categoryIndex = start + i;
                 if (categoryIndex >= categories.size()) {
@@ -982,21 +988,22 @@ public class ModuleToggleGui implements Listener {
         return inventory != null && inventory.getHolder() instanceof ModuleGuiHolder;
     }
 
-    private List<Module> getModules() {
+    private List<Module> getModules(Player player) {
         return plugin.getModuleManager().getPlayerScopedModules().stream()
                 .filter(module -> module.isEnabledByConfig(plugin.getConfig()))
+                .filter(module -> plugin.getPlayerModulePreferences().hasTogglePermission(player, module))
                 .sorted(Comparator.comparing(Module::getName, String.CASE_INSENSITIVE_ORDER))
                 .collect(Collectors.toList());
     }
 
-    public List<Module> getModulesForCategory(String categoryKey) {
+    public List<Module> getModulesForCategory(Player player, String categoryKey) {
         if (!isCategoriesEnabled()) {
             if (categoryKey == null || categoryKey.isBlank() || "all".equalsIgnoreCase(categoryKey)) {
-                return getModules();
+                return getModules(player);
             }
         } else {
             if (categoryKey == null || categoryKey.isBlank() || "all".equalsIgnoreCase(categoryKey)) {
-                String def = resolveDefaultCategoryKey();
+                String def = resolveDefaultCategoryKey(player);
                 if (def == null) {
                     return List.of();
                 }
@@ -1004,7 +1011,7 @@ public class ModuleToggleGui implements Listener {
             }
         }
         final String resolvedKey = categoryKey;
-        return getModules().stream()
+        return getModules(player).stream()
                 .filter(module -> resolveModuleCategoryKey(module).equalsIgnoreCase(resolvedKey))
                 .collect(Collectors.toList());
     }
@@ -1018,17 +1025,13 @@ public class ModuleToggleGui implements Listener {
             if (!isCategoriesEnabled()) {
                 return color(getString("gui.modules-aggregate-display", "&fModules"));
             }
-            String def = resolveDefaultCategoryKey();
-            if (def != null) {
-                return color(getString("gui.categories.items." + def + ".display-name", toTitleCase(def.replace('-', ' '))));
-            }
             return color(getString("gui.modules-empty-display", "&fModules"));
         }
         return color(getString("gui.categories.items." + categoryKey + ".display-name", toTitleCase(categoryKey.replace('-', ' '))));
     }
 
-    private String resolveDefaultCategoryKey() {
-        List<CategoryEntry> visible = getVisibleCategories();
+    private String resolveDefaultCategoryKey(Player player) {
+        List<CategoryEntry> visible = getVisibleCategories(player);
         return visible.isEmpty() ? null : visible.get(0).key();
     }
 
@@ -1055,9 +1058,9 @@ public class ModuleToggleGui implements Listener {
         return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9-]", "-");
     }
 
-    public List<CategoryEntry> getVisibleCategories() {
+    public List<CategoryEntry> getVisibleCategories(Player player) {
         Map<String, Long> counts = new HashMap<>();
-        for (Module module : getModules()) {
+        for (Module module : getModules(player)) {
             counts.merge(resolveModuleCategoryKey(module), 1L, Long::sum);
         }
 

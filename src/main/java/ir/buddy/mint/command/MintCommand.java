@@ -163,10 +163,6 @@ public class MintCommand implements CommandExecutor, TabCompleter {
 
         Player targetPlayer;
         if (args.length >= 4) {
-            if (!sender.hasPermission("mint.toggle.others")) {
-                lang.send(sender, "errors.no-permission", Map.of("label", label));
-                return;
-            }
             targetPlayer = plugin.getServer().getPlayerExact(args[3]);
             if (targetPlayer == null) {
                 lang.send(sender, "errors.player-not-found", Map.of("label", label, "player", args[3]));
@@ -185,7 +181,17 @@ public class MintCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        boolean enabledAfterToggle = plugin.getPlayerModulePreferences().toggleFor(targetPlayer, module);
+        boolean togglingOther = args.length >= 4;
+        boolean bypassTogglePermission = togglingOther;
+        if (!bypassTogglePermission
+                && sender instanceof Player self
+                && self.getUniqueId().equals(targetPlayer.getUniqueId())
+                && !plugin.getPlayerModulePreferences().hasTogglePermission(self, module)) {
+            lang.send(sender, "errors.no-module-toggle-permission", Map.of("label", label, "module", module.getName()));
+            return;
+        }
+
+        boolean enabledAfterToggle = plugin.getPlayerModulePreferences().toggleFor(targetPlayer, module, bypassTogglePermission);
 
         Map<String, String> ph = new HashMap<>();
         ph.put("label", label);
@@ -430,7 +436,7 @@ public class MintCommand implements CommandExecutor, TabCompleter {
             }
         }
         if (args.length == 4 && args[0].equalsIgnoreCase("admin") && args[1].equalsIgnoreCase("toggle")
-                && sender.hasPermission("mint.toggle.others")) {
+                && sender.hasPermission("mint.admin")) {
             return filterPrefix(
                     plugin.getServer().getOnlinePlayers().stream()
                             .map(Player::getName)

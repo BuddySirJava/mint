@@ -24,10 +24,10 @@ permissions:
     description: Allows reloading Mint
     default: op
   mint.toggle:
-    description: Allows toggling personal Mint modules
+    description: Allows using /mint admin toggle for your own modules
     default: op
-  mint.toggle.others:
-    description: Allows toggling Mint modules for other players
+  mint.toggle.*:
+    description: Allows toggling any personal Mint module for yourself (GUI and per-module nodes)
     default: op
   mint.bypass.protection:
     description: Bypass protection plugin checks for Mint features

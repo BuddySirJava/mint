@@ -49,8 +49,10 @@ modules:
       brightness:
         block: 15
         sky: 15
-    # Permission defaults to mint.module.<module-key> when omitted.
+    # Use permission defaults to mint.module.<module-key> when omitted.
     permission: mint.module.reacharound-placement
+    # Toggle permission defaults to mint.toggle.<module-key> when omitted.
+    # toggle-permission: mint.toggle.reacharound-placement
     # Per-world controls:
     # mode: all | whitelist | blacklist
     worlds:
